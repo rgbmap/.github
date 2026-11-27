@@ -1,3 +1,3 @@
-# .github
+# rgbmap/.github
 
-Organisation-level files. `profile/README.md` is what <https://github.com/rgbmap> shows.
+GitHub organization profile repository for RGBMap (`profile/README.md`).

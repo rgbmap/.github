@@ -3,99 +3,78 @@
 </p>
 
 <p align="center">
-  <b>Public identity for RGB assets, and a coverage map of where their supply provably sits.</b>
+  <strong>Open public registry and supply-coverage map for RGB assets.</strong>
 </p>
 
 <p align="center">
-  <a href="https://rgbmap.org">rgbmap.org</a> ·
-  <a href="https://rgbmap.org/docs">Documentation</a> ·
-  <a href="https://rgbmap.org/docs/what-rgbmap-does-not-state">What RGBMap does not state</a> ·
-  <a href="https://rgbmap.org/docs/verification">Verify it yourself</a>
+  <a href="https://rgbmap.org">Website</a> |
+  <a href="https://rgbmap.org/docs">Docs</a> |
+  <a href="https://rgbmap.org/docs/what-rgbmap-does-not-state">Scope &amp; Non-Goals</a> |
+  <a href="https://rgbmap.org/docs/verification">Verification Spec</a>
 </p>
 
----
+## Overview
 
-## What it is
+RGB contracts are validated client-side rather than stored on a global blockchain. Multiple contracts can reuse the same ticker, and chain scanning alone cannot reveal where circulating supply resides.
 
-An RGB asset lives in the wallets that hold it. Its contract is not on a chain, its history
-travels as a file, and nothing about it is discoverable: two contracts may carry the same
-ticker, and no amount of chain scanning shows where the supply has gone.
+RGBMap defines an open archival format and index over two kinds of public records:
+- **Issuer declarations**: signed asset and collection metadata published to Arweave.
+- **Holder consignments**: voluntarily published transfer proofs that establish verifiable UTXO ownership.
 
-RGBMap publishes what those can be checked against — the identity an issuer signed, and every
-transfer output that a published consignment proves. It is a format and a set of rules, not a
-chain and not a database. Every object behind every answer is published. Anyone can rebuild
-the whole index from it, and anyone can publish under the same format.
+Every underlying object is archived publicly so any third party can independently reproduce the entire index without trusting the hosted API.
 
-## The map is lit by holders
+## Supply Coverage & Browser Inspector
 
-RGB is client-side validation: bitcoin carries only commitments, and a transfer's history
-lives in the consignments the parties hold. No crawler produces the picture, so every lit
-cell on an asset's map is somebody who published their own consignment. That is the act this
-site is built around.
+Because RGB transfers stay private between counterparties, coverage is strictly opt-in. Each highlighted cell on an asset's coverage grid corresponds to a consignment a holder chose to publish.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rgbmap/.github/main/profile/media/asset-map.png" alt="One asset's consignment map: 75 of 100 cells proven unspent on bitcoin, 25 with a witness transaction not on chain" width="900">
+  <img src="https://raw.githubusercontent.com/rgbmap/.github/main/profile/media/asset-map.png" alt="Asset consignment coverage grid showing confirmed unspent supply versus unconfirmed witness transactions" width="900">
 </p>
 
 <p align="center">
-  <sub>One asset's consignment map: each cell is 1% of the issued supply, lit by a consignment its holder chose to publish.</sub>
+  <sub>Each cell represents 1% of issued supply backed by a published consignment.</sub>
 </p>
 
-**[Read a consignment](https://rgbmap.org/mainnet/consignment)** opens one and reports what it
-is made of: one step per operation, what it spends, what it creates, and the transaction each
-step is anchored to. rgb-lib compiled to WebAssembly runs in the tab — no wallet, no seed, no
-account, no upload. The file does not leave the browser. Publishing it afterwards is the
-reader's choice, and it is what lights the cells.
+The browser-based **[Consignment Inspector](https://rgbmap.org/mainnet/consignment)** parses consignment files locally using `rgb-lib` compiled to WebAssembly. No account, wallet connection, or server upload is required; files stay in your browser unless you explicitly publish them.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rgbmap/.github/main/profile/media/consignment.png" alt="A consignment read in the browser, step by step" width="880">
+  <img src="https://raw.githubusercontent.com/rgbmap/.github/main/profile/media/consignment.png" alt="Step-by-step consignment inspection running locally in the browser" width="880">
 </p>
 
-## What it holds
+## Data Model
 
-| Layer | Contents | The question it answers |
-|---|---|---|
-| **Assets** | Contract id, protocol version, schema, name, ticker, precision, issuer signature, media digests | Who and what is this asset |
-| **Collections** | A declared size, and which items actually claimed a place in it | Which items belong to one declared set, and who says so |
-| **Transfers** | Every transfer output published consignments prove, each naming its proof on Arweave | What moved, and where is the file that proves it |
-| **Verification** | A published procedure and an open checker, reading only the archive and bitcoin | Without asking anyone, do you reach the same conclusion |
+- **Assets**: contract ID, schema, protocol version, name, ticker, precision, issuer signature, and media hashes.
+- **Collections**: declared collection size and member claims linked back to issuer signatures.
+- **Transfers**: verified transfer outputs extracted from archived consignments, each pointing to its Arweave transaction.
+- **Verification**: deterministic rules and open-source verifiers that read directly from public archives and Bitcoin RPC/electrum data.
 
-Registration is a declaration the issuer signs and publishes to Arweave; the index finds it on
-the public gateways, verifies the signature, and compares it with what else it holds.
-
-## What it never does
-
-| | |
-|---|---|
-| **It does not decide** | RGBMap states what it checked. It does not say an asset is safe, official, genuine or worth anything |
-| **It does not merge** | Every status stands on its own. There is no combined "verified" mark, and no `isValid` in either SDK |
-| **It does not approve** | Nobody reviews a registration, and nothing is gated |
-| **It does not delist** | An asset that is reported, disputed or clashing with another stays visible, with the conflict shown |
-| **It does not promote** | No integrator is advertised here. An issuer's name appears as the attribution of a specific record, never in a heading, a list or a recommendation |
-| **It does not know who is reading** | No account, no session, no wallet address is recorded |
-
-## How the pieces fit
+## Architecture
 
 ```mermaid
 flowchart LR
-  I["Issuer<br/>signs a declaration"] --> A
-  H["Holder<br/>publishes a consignment"] --> A
-  A["RGBMap<br/>fetches, hashes, copies"] --> O["Objects<br/>data.rgbmap.org"]
-  A --> X["Index<br/>api.rgbmap.org"]
-  A --> W["Arweave<br/>permanent copy"]
-  O --> R["Wallet · market · verifier<br/>recomputes what it reads"]
+  I["Issuer<br/>Signed manifest"] --> A
+  H["Holder<br/>Published consignment"] --> A
+  A["RGBMap Indexer<br/>Fetch, hash, archive"] --> O["Object Store<br/>data.rgbmap.org"]
+  A --> X["Query API<br/>api.rgbmap.org"]
+  A --> W["Arweave<br/>Permanent archive"]
+  O --> R["Clients &amp; Verifiers<br/>Independent recomputation"]
   X --> R
   W --> R
 ```
 
-Nothing here is the source of the data. RGBMap copies, hashes and serves what issuers and
-holders already published. There is no privileged channel: whatever is not published is not
-indexed either.
+RGBMap mirrors and indexes public artifacts; there is no private submission channel.
 
-## Check it yourself
+## Non-Goals
 
-The index is not the source of truth: where an index and a recomputation disagree, the
-recomputation wins. The procedure is published, and so are the primitives that run it.
+- **No endorsements or ratings**: RGBMap reports individual cryptographic checks rather than a combined "verified" badge or `isValid` boolean.
+- **No manual gatekeeping**: Registrations are not pre-approved, curated, or censored.
+- **No delisting on conflict**: Contracts with colliding tickers or competing claims remain visible alongside the detected conflict.
+- **No promotional listings**: Integrators are not advertised; issuer names appear only as record attribution.
+- **No user tracking**: Reading the site or API requires no login, session cookie, or wallet address.
+
+## Quick Start
+
+Install the JavaScript or Rust SDK to query the index or verify records locally against the archived bytes:
 
 ```sh
 npm install @rgb-map/sdk          # JavaScript
@@ -108,29 +87,23 @@ import { client } from '@rgb-map/sdk'
 const rgbmap = client({ network: 'mainnet' })
 
 const asset = await rgbmap.resolve('rgb:…')
-asset.status.issuer_signed        // each status separately; there is no verdict
-asset.same_ticker.count           // how many other contracts carry this ticker
+asset.status.issuer_signed        // individual check flags; no combined verdict
+asset.same_ticker.count           // number of other contracts using the same ticker
 ```
 
-Asking an index about one asset at a time tells it what its user holds. A whole network's asset
-list is one call, and comparison happens locally.
+If local verification disagrees with the hosted index, treat the local verification result as authoritative. To avoid revealing which contracts a user holds, fetch the network asset list in a single request and filter locally.
 
-## Repositories
+## Repositories & Documentation
 
-| | |
-|---|---|
-| [**sdk**](https://github.com/rgbmap/sdk) | The protocol primitives, a client that recomputes what it reads, and an offline verifier. JavaScript and Rust, held to the same vectors. MIT |
+- **[rgbmap/sdk](https://github.com/rgbmap/sdk)** — Protocol primitives, verifying client, and offline checker in JavaScript and Rust sharing one test-vector suite (MIT).
 
-## Documentation
+Guides at [rgbmap.org/docs](https://rgbmap.org/docs):
+- [Complete the map](https://rgbmap.org/docs/asset-map) — Color legend, local consignment inspection, and publishing flow
+- [Register an asset](https://rgbmap.org/docs/registering-an-asset) — Manifest format, signatures, and issuer proofs
+- [Call the API](https://rgbmap.org/docs/query-api) — Read endpoints and attached proof payloads
+- [Check a claim](https://rgbmap.org/docs/verification) — Verification steps, source bytes, and limits of each check
+- [SDK](https://rgbmap.org/docs/sdk-javascript) — JavaScript and Rust usage with shared test vectors
 
-Grouped by task, at [rgbmap.org/docs](https://rgbmap.org/docs).
+---
 
-| | |
-|---|---|
-| [Complete the map](https://rgbmap.org/docs/asset-map) | What the colours mean, how to read a consignment privately, and how to publish it |
-| [Register an asset](https://rgbmap.org/docs/registering-an-asset) | The manifest, the signature, and the three issuer proofs |
-| [Call the API](https://rgbmap.org/docs/query-api) | The read interface, and the evidence every answer carries |
-| [Check a claim](https://rgbmap.org/docs/verification) | The checks, where the bytes come from, and what a passing result does not mean |
-| [SDK](https://rgbmap.org/docs/sdk-javascript) | JavaScript and Rust, one set of test vectors |
-
-<sub>core@rgbmap.org</sub>
+Contact: `core@rgbmap.org`
